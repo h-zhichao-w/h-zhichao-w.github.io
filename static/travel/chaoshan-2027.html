@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!--
+  分享：/travel/chaoshan-2027.html
+  这个页面不进首页菜单。改点位置时在地址后加 ?edit=1。
+  places-data 里同一个点可以只写 wgs，或只写 gcj，打开页面时会换算另一组。
+  两组都写则原样使用，不再换算。
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>冬游2027 潮汕地图 (双坐标·Emoji版)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #map { height: 100vh; width: 100vw; }
+  .control-panel {
+    position: absolute; top: 12px; left: 12px; z-index: 1000;
+    background: rgba(255, 255, 255, 0.96); padding: 14px; border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); width: 270px; max-height: 86vh; overflow-y: auto;
+  }
+  .control-panel h3 { margin: 0 0 8px 0; font-size: 16px; color: #1f2937; }
+  .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .btn-row button {
+    flex: 1; padding: 4px 8px; font-size: 12px; border: 1px solid #d1d5db;
+    background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;
+  }
+  .btn-row button:hover { background: #e5e7eb; }
+  .layer-toggle { margin: 6px 0; display: flex; align-items: center; justify-content: space-between; }
+  .layer-toggle label { cursor: pointer; font-size: 13px; color: #1f2937; display: flex; align-items: center; gap: 6px; }
+  .day-focus {
+    font-size: 11px; color: #1a73e8; background: none; border: none; cursor: pointer; padding: 2px 4px;
+  }
+  .day-focus:hover { text-decoration: underline; }
+  .legend { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; margin: 4px 0; color: #374151; }
+  .legend-color { width: 22px; height: 4px; margin-right: 8px; border-radius: 2px; }
+  .legend-dashed { border-top: 3px dashed; height: 0 !important; background: none !important; }
+  .popup-content { font-size: 13px; line-height: 1.5; max-width: 240px; }
+  .popup-content strong { color: #1a73e8; font-size: 14px; }
+  .popup-content .nav-links { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e5e7eb; }
+  .popup-content a { color: #1a73e8; text-decoration: none; font-size: 12px; margin-right: 8px; }
+  .popup-content a:hover { text-decoration: underline; }
+  .emoji-pin {
+    background: #ffffff; border-radius: 50%; border: 2px solid #1a73e8;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.28); font-size: 16px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pin-d1 { border-color: #e74c3c; }
+  .pin-d2 { border-color: #27ae60; }
+  .pin-d3 { border-color: #9b59b6; }
+  .pin-d4 { border-color: #f39c12; }
+  .pin-d5 { border-color: #3498db; }
+  .pin-shared { border-color: #34495e; }
+  .badge-crs {
+    display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 4px;
+    background: #e0f2fe; color: #0369a1; margin-left: 4px; vertical-align: middle;
+  }
+  .edit-dock {
+    position: absolute; right: 12px; bottom: 12px; z-index: 1001;
+    width: 340px; max-height: 72vh; overflow: auto; box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.98); padding: 12px 14px; border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); font-size: 12px; color: #1f2937;
+  }
+  .edit-dock h3 { margin: 0 0 6px; font-size: 15px; }
+  .edit-dock select, .edit-dock input {
+    width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #d1d5db;
+    border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; background: #fff;
+  }
+  .edit-note { margin: 6px 0; color: #4b5563; line-height: 1.45; }
+  .coord-label { margin: 8px 0 4px; font-weight: 600; }
+  .coord-row { display: flex; gap: 6px; }
+  .edit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .edit-actions button {
+    flex: 1 1 calc(50% - 6px); padding: 6px 8px; font-size: 12px; border: 1px solid #d1d5db;
+    background: #f9fafb; border-radius: 6px; cursor: pointer; color: #374151;
+  }
+  .edit-actions button:hover { background: #e5e7eb; }
+  .edit-actions button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .edit-actions button.primary:hover { background: #1664c4; }
+  .edit-actions button:disabled { opacity: 0.6; cursor: default; }
+  #edit-dirty { margin: 8px 0 0; color: #374151; line-height: 1.45; }
+  #edit-status { margin: 6px 0 0; color: #0369a1; line-height: 1.45; min-height: 1.2em; }
+  .warn { color: #b45309; }
+  @media (max-width: 760px) {
+    .edit-dock { left: 12px; right: 12px; width: auto; max-height: 46vh; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="control-panel">
+  <h3>🗺️ 冬游2027 潮汕 <span class="badge-crs" id="crs-badge">GCJ-02 双坐标</span></h3>
+  <div class="btn-row">
+    <button id="btn-show-all" type="button">全选</button>
+    <button id="btn-hide-all" type="button">清空</button>
+    <button id="btn-fit-all" type="button">总览</button>
+  </div>
+  <div id="layer-controls"></div>
+  <div class="legend">
+    <strong>路线颜色与线型</strong>
+    <div class="legend-item"><div class="legend-color" style="background:#3498db"></div>机场快线 / 城际大巴 / 105公交</div>
+    <div class="legend-item"><div class="legend-color" style="background:#f39c12"></div>打车 / 网约车</div>
+    <div class="legend-item"><div class="legend-color legend-dashed" style="border-color:#27ae60"></div>共享电动车 / 骑行</div>
+    <div class="legend-item"><div class="legend-color legend-dashed" style="border-color:#9b59b6"></div>广场轮渡（跨海直线）</div>
+    <div class="legend-item"><div class="legend-color" style="background:#7f8c8d"></div>步行</div>
+  </div>
+  <p style="font-size:11px; color:#6b7280; margin:10px 0 0 0;">
+    每个节点有独立的 <code>gcj</code> 与 <code>wgs</code>。切换底图时，标记和路线会换到对应坐标系。
+  </p>
+</div>
+
+<div id="edit-dock" class="edit-dock" hidden>
+  <h3>调整位置</h3>
+  <select id="edit-place" aria-label="选择地点"></select>
+  <p id="edit-crs-hint" class="edit-note"></p>
+  <div class="coord-label">GCJ-02 · 纬度，经度</div>
+  <div class="coord-row">
+    <input id="gcj-lat" type="text" inputmode="decimal" spellcheck="false" placeholder="纬度" aria-label="GCJ-02 纬度">
+    <input id="gcj-lng" type="text" inputmode="decimal" spellcheck="false" placeholder="经度" aria-label="GCJ-02 经度">
+  </div>
+  <div class="coord-label">WGS-84 · 纬度，经度</div>
+  <div class="coord-row">
+    <input id="wgs-lat" type="text" inputmode="decimal" spellcheck="false" placeholder="纬度" aria-label="WGS-84 纬度">
+    <input id="wgs-lng" type="text" inputmode="decimal" spellcheck="false" placeholder="经度" aria-label="WGS-84 经度">
+  </div>
+  <p class="edit-note">改任意一组后按回车，另一组会自动换算。拖动标记时，改的是当前底图那一组。</p>
+  <p id="route-stale" class="edit-note warn" hidden>驾车、骑行和步行路线还是移动前的路径。点「重算路线」后按新坐标重新查询。</p>
+  <p id="edit-dirty"></p>
+  <div class="edit-actions">
+    <button id="btn-download" class="primary" type="button">下载网页</button>
+    <button id="btn-copy" type="button">复制坐标</button>
+    <button id="btn-reroute" type="button">重算路线</button>
+    <button id="btn-clear-draft" type="button">清除本机修正</button>
+  </div>
+  <p id="edit-status"></p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script id="places-data" type="application/json">
+{
+  "swa": {
+    "wgs": [23.5521, 116.5033],
+    "name": "揭阳潮汕机场 (SWA)",
+    "days": [1, 5],
+    "badge": "✈️",
+    "desc": "1月15日 9C7683 浦东T2 17:50 → 20:05\u003cbr>1月19日 9C7684 13:55 → 浦东T2 15:55"
+  },
+  "yingbin": {
+    "wgs": [23.3562, 116.6868],
+    "name": "汕头迎宾馆",
+    "days": [1, 2, 3, 4],
+    "badge": "🏨",
+    "desc": "金平区海滨路10号\u003cbr>Day 1–3 入住酒店"
+  },
+  "zhonglv": {
+    "wgs": [23.3612, 116.701],
+    "name": "中旅华侨大厦（机场西线终点）",
+    "days": [1],
+    "badge": "🚌",
+    "desc": "汕头西线终点站\u003cbr>下车后打车约10分钟到汕头迎宾馆"
+  },
+  "st_bus_main": {
+    "wgs": [23.3742, 116.6668],
+    "name": "汕头市汽车总站",
+    "days": [4],
+    "badge": "🚌",
+    "desc": "金平区潮汕路1号\u003cbr>乘坐城际大巴前往潮州市区"
+  },
+  "wanjunlong": {
+    "wgs": [23.3652, 116.7042],
+    "name": "万君隆砂锅粥",
+    "days": [1],
+    "badge": "🥘",
+    "desc": "金平区金新路94号（11:00–次日03:00）\u003cbr>推荐夜宵砂锅粥"
+  },
+  "longyan": {
+    "wgs": [23.3596, 116.7155],
+    "name": "龙眼南路美食街（备选）",
+    "days": [1, 2],
+    "badge": "🍢",
+    "desc": "本地大排档 / 夜宵备选区域"
+  },
+  "jinhan": {
+    "wgs": [23.3635, 116.6872],
+    "name": "金韩肠粉",
+    "days": [2],
+    "badge": "🍜",
+    "desc": "金平区金韩路三横\u003cbr>建议早餐先去，吃完再去小公园"
+  },
+  "jinzhang": {
+    "wgs": [23.3618, 116.6908],
+    "name": "金樟肠粉（备选）",
+    "days": [2],
+    "badge": "🍜",
+    "desc": "金平区华侨新村路步行街店"
+  },
+  "xiaogongyuan": {
+    "wgs": [23.3555, 116.6698],
+    "name": "小公园 / 中山纪念亭",
+    "days": [2],
+    "badge": "🏛️",
+    "desc": "老城核心，安平路/升平路南洋骑楼区"
+  },
+  "magong": {
+    "wgs": [23.3563, 116.6708],
+    "name": "老字号妈宫粽球",
+    "days": [2],
+    "badge": "🍙",
+    "desc": "金平区跃进路6号（10:30营业）"
+  },
+  "fuhecheng": {
+    "wgs": [23.3548, 116.6677],
+    "name": "福合埕牛肉火锅（总店）",
+    "days": [2],
+    "badge": "🍲",
+    "desc": "金平区福平路93号（10:30–21:30）"
+  },
+  "ferry": {
+    "wgs": [23.3551, 116.6845],
+    "name": "广场轮渡站",
+    "days": [2],
+    "badge": "⛴️",
+    "desc": "金平区海滨路3号（06:30–20:00）\u003cbr>普通轮渡 ¥1 / 观光线 ¥10"
+  },
+  "qiaoshi": {
+    "wgs": [23.3385, 116.6815],
+    "name": "礐石风景区",
+    "days": [2],
+    "badge": "⛰️",
+    "desc": "濠江区海旁路4号\u003cbr>乘缆车或步行俯瞰汕头湾，返程甲板看日落"
+  },
+  "xidi": {
+    "wgs": [23.3492, 116.6691],
+    "name": "西堤公园",
+    "days": [2],
+    "badge": "🌅",
+    "desc": "吉安街（海滨路尽头）\u003cbr>看礐石大桥、晚霞与日落"
+  },
+  "laolu": {
+    "wgs": [23.3568, 116.6716],
+    "name": "佬鲁蚝烙",
+    "days": [2],
+    "badge": "🦪",
+    "desc": "金平区小公园街道至诚社区中山路金兴苑3号"
+  },
+  "tongyi": {
+    "wgs": [23.3574, 116.6745],
+    "name": "同益蚝烙（老城备选）",
+    "days": [2],
+    "badge": "🦪",
+    "desc": "中山路红亭花园3栋附近"
+  },
+  "rongxiang": {
+    "wgs": [23.3541, 116.6762],
+    "name": "榕香蚝烙（老城备选）",
+    "days": [2],
+    "badge": "🦪",
+    "desc": "金平区外马路183号（11:00–21:00）"
+  },
+  "shanao": {
+    "wgs": [23.3638, 116.7168],
+    "name": "傻脑蚝烙（华坞路备选）",
+    "days": [2],
+    "badge": "🦪",
+    "desc": "金平区华坞路4号（10:00–20:30）"
+  },
+  "qihang": {
+    "wgs": [23.4285, 117.0185],
+    "name": "南澳岛启航广场（长山尾）",
+    "days": [3],
+    "badge": "🏝️",
+    "desc": "105公交 / 市内客运前往\u003cbr>16:30前坐公交下岛回汕头迎宾馆"
+  },
+  "orange": {
+    "wgs": [23.666, 116.6315],
+    "name": "桔子酒店（潮州古城人民广场店）",
+    "days": [4, 5],
+    "badge": "🏨",
+    "desc": "人民广场周边（Day 4–5 住宿）\u003cbr>注意避开瓷兴路雄英大厦店"
+  },
+  "guantang": {
+    "wgs": [23.6582, 116.638],
+    "name": "官塘兄弟牛肉火锅（市区店）",
+    "days": [4],
+    "badge": "🍲",
+    "desc": "湘桥区莲云路169号\u003cbr>或绿榕南路与南堤路交叉口西北240米"
+  },
+  "kaiyuan": {
+    "wgs": [23.6662, 116.6458],
+    "name": "开元寺",
+    "days": [4],
+    "badge": "🛕",
+    "desc": "潮州古城核心寺庙"
+  },
+  "paifang": {
+    "wgs": [23.6638, 116.6452],
+    "name": "牌坊街 / 甲第巷",
+    "days": [4],
+    "badge": "🏮",
+    "desc": "主街当走廊，重点逛两侧古巷"
+  },
+  "guangji": {
+    "wgs": [23.6656, 116.6512],
+    "name": "广济桥",
+    "days": [4],
+    "badge": "🌉",
+    "desc": "白天走浮桥，傍晚前下桥\u003cbr>20:00 韩江边看灯光秀"
+  },
+  "ximaru": {
+    "wgs": [23.6626, 116.6422],
+    "name": "西马路（晚餐/夜宵）",
+    "days": [4],
+    "badge": "🍡",
+    "desc": "鸭母捻、咸水果、潮州春卷"
+  },
+  "xihu": {
+    "wgs": [23.6698, 116.6378],
+    "name": "潮州西湖（备选）",
+    "days": [5],
+    "badge": "🌿",
+    "desc": "Day 5 上午有时间可逛"
+  },
+  "fuma": {
+    "wgs": [23.6621, 116.6395],
+    "name": "许驸马府（备选）",
+    "days": [5],
+    "badge": "🏯",
+    "desc": "Day 5 上午有时间可逛"
+  },
+  "jinxin_bus": {
+    "wgs": [23.6612, 116.6258],
+    "name": "金信酒店（机场快线上车点）",
+    "days": [5],
+    "badge": "🚌",
+    "desc": "11:00 发车 → 揭阳潮汕机场（¥22，约60分钟）"
+  }
+}
+</script>
+<script>
+const PI = Math.PI, A = 6378245.0, EE = 0.00669342162296594323;
+function transformLat(x, y) {
+  let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(y * PI) + 40.0 * Math.sin(y / 3.0 * PI)) * 2.0 / 3.0;
+  ret += (160.0 * Math.sin(y / 12.0 * PI) + 320 * Math.sin(y * PI / 30.0)) * 2.0 / 3.0;
+  return ret;
+}
+function transformLng(x, y) {
+  let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(x * PI) + 40.0 * Math.sin(x / 3.0 * PI)) * 2.0 / 3.0;
+  ret += (150.0 * Math.sin(x / 12.0 * PI) + 300.0 * Math.sin(x / 30.0 * PI)) * 2.0 / 3.0;
+  return ret;
+}
+function wgs84ToGcj02(lat, lng) {
+  let dLat = transformLat(lng - 105.0, lat - 35.0);
+  let dLng = transformLng(lng - 105.0, lat - 35.0);
+  const radLat = lat / 180.0 * PI;
+  let magic = Math.sin(radLat);
+  magic = 1 - EE * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI);
+  dLng = (dLng * 180.0) / (A / sqrtMagic * Math.cos(radLat) * PI);
+  return [lat + dLat, lng + dLng];
+}
+function gcj02ToWgs84(lat, lng) {
+  let wLat = lat, wLng = lng;
+  for (let i = 0; i < 10; i++) {
+    const g = wgs84ToGcj02(wLat, wLng);
+    const dLat = g[0] - lat;
+    const dLng = g[1] - lng;
+    wLat -= dLat;
+    wLng -= dLng;
+    if (Math.abs(dLat) < 1e-9 && Math.abs(dLng) < 1e-9) break;
+  }
+  return [wLat, wLng];
+}
+function round6(n) { return Math.round(n * 1e6) / 1e6; }
+function roundCoord(pair) { return [round6(pair[0]), round6(pair[1])]; }
+function sameCoord(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+function num(n) { return Number(n.toFixed(6)); }
+
+function ensureCoords(p) {
+  const hasWgs = Array.isArray(p.wgs) && p.wgs.length === 2;
+  const hasGcj = Array.isArray(p.gcj) && p.gcj.length === 2;
+  if (hasWgs && hasGcj) {
+    p.wgs = roundCoord(p.wgs);
+    p.gcj = roundCoord(p.gcj);
+  } else if (hasWgs) {
+    p.wgs = roundCoord(p.wgs);
+    p.gcj = roundCoord(wgs84ToGcj02(p.wgs[0], p.wgs[1]));
+  } else if (hasGcj) {
+    p.gcj = roundCoord(p.gcj);
+    p.wgs = roundCoord(gcj02ToWgs84(p.gcj[0], p.gcj[1]));
+  } else {
+    p.wgs = [0, 0];
+    p.gcj = [0, 0];
+  }
+}
+
+const editMode = new URLSearchParams(location.search).get('edit') === '1';
+const DRAFT_KEY = 'chaoshan-2027-coord-draft-v1';
+const filePlaces = JSON.parse(document.getElementById('places-data').textContent);
+Object.values(filePlaces).forEach(ensureCoords);
+
+const baseline = {};
+Object.entries(filePlaces).forEach(([k, p]) => {
+  baseline[k] = { wgs: p.wgs.slice(), gcj: p.gcj.slice() };
+});
+
+function applyDraft() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(DRAFT_KEY) || ''); }
+  catch (e) { return false; }
+  if (!raw || typeof raw !== 'object') return false;
+  let any = false;
+  Object.entries(raw).forEach(([k, c]) => {
+    const p = filePlaces[k];
+    if (!p || !Array.isArray(c.wgs) || !Array.isArray(c.gcj)) return;
+    const wgs = roundCoord(c.wgs);
+    const gcj = roundCoord(c.gcj);
+    if (sameCoord(p.wgs, wgs) && sameCoord(p.gcj, gcj)) return;
+    p.wgs = wgs;
+    p.gcj = gcj;
+    any = true;
+  });
+  if (!any) localStorage.removeItem(DRAFT_KEY);
+  return any;
+}
+const draftRestored = editMode ? applyDraft() : false;
+
+const places = {};
+Object.entries(filePlaces).forEach(([k, v]) => {
+  places[k] = Object.assign({ key: k }, v);
+});
+
+let activeCRS = 'gcj';
+function getPos(p) { return activeCRS === 'gcj' ? p.gcj : p.wgs; }
+
+const map = L.map('map', { zoomControl: false }).setView([23.45, 116.70], 11);
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+const googleRoad = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=zh-CN&x={x}&y={y}&z={z}', {
+  subdomains: ['0', '1', '2', '3'], maxZoom: 20, attribution: '&copy; Google Maps'
+}).addTo(map);
+const googleHybrid = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=zh-CN&x={x}&y={y}&z={z}', {
+  subdomains: ['0', '1', '2', '3'], maxZoom: 20, attribution: '&copy; Google Maps'
+});
+const googleTerrain = L.tileLayer('https://mt{s}.google.com/vt/lyrs=p&hl=zh-CN&x={x}&y={y}&z={z}', {
+  subdomains: ['0', '1', '2', '3'], maxZoom: 20, attribution: '&copy; Google Maps'
+});
+const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, attribution: 'Tiles &copy; Esri'
+});
+L.control.layers({
+  "Google 街道（中文·GCJ-02）": googleRoad,
+  "Google 卫星混合（WGS-84）": googleHybrid,
+  "Google 地形（WGS-84）": googleTerrain,
+  "Esri 卫星（WGS-84）": esriSat
+}, null, { position: 'topright' }).addTo(map);
+
+const modeStyle = {
+  bus:   { color: '#3498db', label: '机场大巴 / 城际大巴 / 公交', dash: null, profile: 'driving' },
+  taxi:  { color: '#f39c12', label: '打车 / 网约车', dash: null, profile: 'driving' },
+  bike:  { color: '#27ae60', label: '共享电动车 / 骑行', dash: '8, 6', profile: 'bike' },
+  ferry: { color: '#9b59b6', label: '轮渡（跨海）', dash: '6, 5', profile: 'straight' },
+  walk:  { color: '#7f8c8d', label: '步行', dash: '3, 5', profile: 'foot' }
+};
+
+const dayNames = {
+  1: 'Day 1：落地汕头 & 夜宵',
+  2: 'Day 2：汕头老城 & 礐石',
+  3: 'Day 3：南澳岛一日游',
+  4: 'Day 4：转场潮州 & 古城',
+  5: 'Day 5：潮州返程飞上海'
+};
+const dayColors = { 1: 'pin-d1', 2: 'pin-d2', 3: 'pin-d3', 4: 'pin-d4', 5: 'pin-d5' };
+const dayLayers = { 1: L.layerGroup(), 2: L.layerGroup(), 3: L.layerGroup(), 4: L.layerGroup(), 5: L.layerGroup() };
+const markerRecords = [];
+let lineRecords = [];
+let routeGen = 0;
+let editSerial = 0;
+
+let placeSelect = null, gcjLat = null, gcjLng = null, wgsLat = null, wgsLng = null;
+let filling = false, selectedKey = null;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function popupHtml(p) {
+  const gmaps = `https://www.google.com/maps/search/?api=1&query=${p.wgs[0].toFixed(6)},${p.wgs[1].toFixed(6)}`;
+  const amap = `https://uri.amap.com/marker?position=${p.gcj[1].toFixed(6)},${p.gcj[0].toFixed(6)}&name=${encodeURIComponent(p.name)}`;
+  return `
+    <div class="popup-content">
+      <strong>${p.badge} ${esc(p.name)}</strong><br>${p.desc}
+      <div class="nav-links">
+        <a href="${gmaps}" target="_blank" rel="noopener" title="WGS-84">Google 地图</a>
+        <a href="${amap}" target="_blank" rel="noopener" title="GCJ-02">高德地图</a>
+      </div>
+    </div>`;
+}
+
+function updateEndpointLines() {
+  lineRecords.forEach(r => {
+    if (r.kind === 'routed') return;
+    r.wgs = r.keys.map(k => places[k].wgs.slice());
+    r.gcj = r.keys.map(k => places[k].gcj.slice());
+    r.polyline.setLatLngs(activeCRS === 'gcj' ? r.gcj : r.wgs);
+  });
+}
+function previewLines(key, latlng) {
+  lineRecords.forEach(r => {
+    if (r.kind === 'routed' || !r.keys.includes(key)) return;
+    const pts = r.keys.map(k => k === key ? [latlng.lat, latlng.lng] : getPos(places[k]));
+    r.polyline.setLatLngs(pts);
+  });
+}
+function syncPlaceGraphics(place) {
+  markerRecords.forEach(r => {
+    if (r.place !== place) return;
+    r.marker.setLatLng(getPos(place));
+    r.marker.setPopupContent(popupHtml(place));
+  });
+  updateEndpointLines();
+}
+function refreshAllCoords() {
+  markerRecords.forEach(r => r.marker.setLatLng(getPos(r.place)));
+  lineRecords.forEach(r => r.polyline.setLatLngs(activeCRS === 'gcj' ? r.gcj : r.wgs));
+  document.getElementById('crs-badge').textContent = activeCRS === 'gcj' ? 'GCJ-02 双坐标' : 'WGS-84 双坐标';
+  updateEditHint();
+}
+map.on('baselayerchange', (e) => {
+  activeCRS = e.name.includes('GCJ-02') ? 'gcj' : 'wgs';
+  refreshAllCoords();
+});
+
+Object.values(places).forEach(p => {
+  const cls = p.days.length > 1 ? 'pin-shared' : dayColors[p.days[0]];
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="emoji-pin ${cls}" style="width:30px;height:30px;">${p.badge}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15]
+  });
+  p.days.forEach(d => {
+    const m = L.marker(getPos(p), {
+      icon,
+      draggable: editMode,
+      autoPan: editMode,
+      riseOnHover: true
+    }).bindPopup(popupHtml(p)).addTo(dayLayers[d]);
+    markerRecords.push({ marker: m, place: p, day: d });
+    if (!editMode) return;
+    m.on('dragstart', () => selectPlace(p.key));
+    m.on('drag', (e) => {
+      const ll = e.target.getLatLng();
+      markerRecords.forEach(r => {
+        if (r.place === p && r.marker !== m) r.marker.setLatLng(ll);
+      });
+      previewLines(p.key, ll);
+      previewForm(p, ll);
+    });
+    m.on('dragend', (e) => {
+      const ll = e.target.getLatLng();
+      commitLatLng(p, activeCRS, ll.lat, ll.lng);
+    });
+    m.on('click', () => selectPlace(p.key, { popup: true }));
+  });
+});
+
+const routeDefs = [
+  { day: 1, points: ['swa', 'zhonglv'], type: 'bus', name: '机场快线“汕头西线”（¥30，约70分钟）' },
+  { day: 1, points: ['zhonglv', 'yingbin'], type: 'taxi', name: '中旅华侨大厦 → 汕头迎宾馆打车（约10分钟）' },
+  { day: 1, points: ['swa', 'yingbin'], type: 'taxi', name: '备选：机场直接打车至汕头迎宾馆（约50分钟）' },
+  { day: 1, points: ['yingbin', 'wanjunlong'], type: 'bike', name: '骑电动车/打车去万君隆砂锅粥' },
+  { day: 1, points: ['yingbin', 'longyan'], type: 'bike', name: '备选：去龙眼南路吃夜宵' },
+  { day: 2, points: ['yingbin', 'jinhan'], type: 'taxi', name: '早餐：迎宾馆 → 金韩肠粉' },
+  { day: 2, points: ['jinhan', 'xiaogongyuan'], type: 'bike', name: '金韩肠粉 → 小公园骑楼核心区' },
+  { day: 2, points: ['xiaogongyuan', 'magong'], type: 'walk', name: '步行顺路买妈宫粽球' },
+  { day: 2, points: ['magong', 'fuhecheng'], type: 'walk', name: '步行至福合埕牛肉火锅（福平路总店）' },
+  { day: 2, points: ['fuhecheng', 'ferry'], type: 'walk', name: '步行/骑车至广场轮渡站' },
+  { day: 2, points: ['ferry', 'qiaoshi'], type: 'ferry', name: '广场轮渡过海 → 礐石风景区（¥1，约10分钟）' },
+  { day: 2, points: ['qiaoshi', 'ferry'], type: 'ferry', name: '16:30 轮渡返程（二楼甲板看海上日落）' },
+  { day: 2, points: ['ferry', 'xidi'], type: 'bike', name: '沿海滨路向西骑行至西堤公园看晚霞' },
+  { day: 2, points: ['xidi', 'laolu'], type: 'bike', name: '日落后前往佬鲁蚝烙（中山路金兴苑）' },
+  { day: 3, points: ['yingbin', 'qihang'], type: 'bus', name: '105公交 / 市内客运往返南澳岛启航广场' },
+  { day: 4, points: ['yingbin', 'st_bus_main'], type: 'taxi', name: '迎宾馆打车 → 汕头市汽车总站' },
+  { day: 4, points: ['st_bus_main', 'orange'], type: 'bus', name: '城际大巴：汕头市汽车总站 → 潮州市区/桔子酒店' },
+  { day: 4, points: ['yingbin', 'orange'], type: 'taxi', name: '备选：汕头迎宾馆直接打车 → 潮州桔子酒店' },
+  { day: 4, points: ['orange', 'guantang'], type: 'taxi', name: '午餐：打车去官塘兄弟牛肉火锅（市区店）' },
+  { day: 4, points: ['guantang', 'kaiyuan'], type: 'taxi', name: '饭后打车至开元寺' },
+  { day: 4, points: ['kaiyuan', 'paifang', 'guangji'], type: 'walk', name: '步行：开元寺 → 牌坊街/甲第巷 → 广济桥' },
+  { day: 4, points: ['guangji', 'ximaru'], type: 'walk', name: '步行：广济桥灯光秀后 → 西马路吃晚饭/夜宵' },
+  { day: 5, points: ['orange', 'xihu'], type: 'walk', name: '备选：上午步行逛潮州西湖' },
+  { day: 5, points: ['orange', 'jinxin_bus'], type: 'taxi', name: '前往金信酒店机场快线上车点' },
+  { day: 5, points: ['jinxin_bus', 'swa'], type: 'bus', name: '机场快线 11:00 发车 → 揭阳潮汕机场（¥22）' },
+  { day: 5, points: ['orange', 'swa'], type: 'taxi', name: '备选：直接打车回机场（最晚 11:20 出发）' }
+];
+
+async function addRoute(gen, day, points, type, name) {
+  if (points.length < 2) return;
+  const st = modeStyle[type];
+  const rawWgs = points.map(k => places[k].wgs.slice());
+  const rawGcj = points.map(k => places[k].gcj.slice());
+  function keep(pl, wgs, gcj, kind) {
+    if (gen !== routeGen) { pl.remove(); return; }
+    lineRecords.push({ polyline: pl, wgs, gcj, keys: points.slice(), kind });
+  }
+  if (st.profile === 'straight') {
+    const initDisp = activeCRS === 'gcj' ? rawGcj : rawWgs;
+    const pl = L.polyline(initDisp, {
+      color: st.color, weight: 4, opacity: 0.9, dashArray: st.dash
+    }).bindPopup(`<div class="popup-content"><strong>${name}</strong><br>方式：${st.label}</div>`)
+      .addTo(dayLayers[day]);
+    keep(pl, rawWgs, rawGcj, 'straight');
+    return;
+  }
+  const coords = points.map(k => `${places[k].wgs[1]},${places[k].wgs[0]}`).join(';');
+  const url = `https://router.project-osrm.org/route/v1/${st.profile}/${coords}?overview=full&geometries=geojson`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (gen !== routeGen) return;
+    if (data.code === 'Ok' && data.routes && data.routes[0]) {
+      const wgsPts = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+      const gcjPts = wgsPts.map(c => wgs84ToGcj02(c[0], c[1]));
+      const km = (data.routes[0].distance / 1000).toFixed(1);
+      const mins = Math.round(data.routes[0].duration / 60);
+      const pl = L.polyline(activeCRS === 'gcj' ? gcjPts : wgsPts, {
+        color: st.color, weight: 4.5, opacity: 0.85, dashArray: st.dash
+      }).bindPopup(`<div class="popup-content"><strong>${name}</strong><br>方式：${st.label}<br>约 ${km} km / 约 ${mins} 分钟</div>`)
+        .addTo(dayLayers[day]);
+      keep(pl, wgsPts, gcjPts, 'routed');
+      return;
+    }
+  } catch (e) {
+    console.warn('Route fetch failed:', name, e);
+  }
+  if (gen !== routeGen) return;
+  const pl = L.polyline(activeCRS === 'gcj' ? rawGcj : rawWgs, {
+    color: st.color, weight: 3.5, opacity: 0.65, dashArray: '5,5'
+  }).bindPopup(`<div class="popup-content"><strong>${name}</strong><br>方式：${st.label}（直线示意）</div>`)
+    .addTo(dayLayers[day]);
+  keep(pl, rawWgs, rawGcj, 'fallback');
+}
+
+async function renderRoutes() {
+  const gen = ++routeGen;
+  const serialAtStart = editSerial;
+  lineRecords.forEach(r => r.polyline.remove());
+  lineRecords = [];
+  await Promise.all(routeDefs.map(r => addRoute(gen, r.day, r.points, r.type, r.name)));
+  if (gen !== routeGen) return;
+  if (editSerial === serialAtStart) {
+    const el = document.getElementById('route-stale');
+    if (el) el.hidden = true;
+  }
+}
+
+function updateEditHint() {
+  const el = document.getElementById('edit-crs-hint');
+  if (!el || !editMode) return;
+  el.textContent = activeCRS === 'gcj'
+    ? '当前底图是 GCJ-02（Google 街道）。拖动标记改的是 GCJ-02，WGS-84 会跟着换算。'
+    : '当前底图是 WGS-84（卫星 / 地形 / Esri）。拖动标记改的是 WGS-84，GCJ-02 会跟着换算。';
+}
+function setStatus(text) {
+  const el = document.getElementById('edit-status');
+  if (el) el.textContent = text;
+}
+function isDirty(k) {
+  const p = places[k], b = baseline[k];
+  return !sameCoord(p.wgs, b.wgs) || !sameCoord(p.gcj, b.gcj);
+}
+function updateDirty() {
+  const el = document.getElementById('edit-dirty');
+  if (!el) return;
+  const n = Object.keys(places).filter(isDirty).length;
+  el.textContent = n
+    ? `相对网页文件改了 ${n} 个点。下载网页后，用它覆盖 static/travel/chaoshan-2027.html，再推送到 main，分享链接才会更新。`
+    : '拖动标记，或改任意一组经纬度。另一组会自动换算。';
+}
+function markRoutesStale() {
+  editSerial++;
+  const el = document.getElementById('route-stale');
+  if (el) el.hidden = false;
+}
+function fillForm(place) {
+  if (!gcjLat) return;
+  filling = true;
+  gcjLat.value = place.gcj[0].toFixed(6);
+  gcjLng.value = place.gcj[1].toFixed(6);
+  wgsLat.value = place.wgs[0].toFixed(6);
+  wgsLng.value = place.wgs[1].toFixed(6);
+  filling = false;
+}
+function highlightSelected() {
+  markerRecords.forEach(r => r.marker.setZIndexOffset(r.place.key === selectedKey ? 1200 : 0));
+}
+function revealPlace(place) {
+  if (place.days.some(d => map.hasLayer(dayLayers[d]))) return;
+  const d = place.days[0];
+  map.addLayer(dayLayers[d]);
+  const cb = document.querySelector(`#layer-controls input[data-day="${d}"]`);
+  if (cb) cb.checked = true;
+}
+function openPlacePopup(place) {
+  const rec = markerRecords.find(r => r.place === place && map.hasLayer(dayLayers[r.day]));
+  if (rec) rec.marker.openPopup();
+}
+function selectPlace(key, opts) {
+  opts = opts || {};
+  selectedKey = key;
+  const place = places[key];
+  if (!place) return;
+  if (placeSelect) placeSelect.value = key;
+  fillForm(place);
+  highlightSelected();
+  if (opts.pan) {
+    revealPlace(place);
+    map.setView(getPos(place), Math.max(map.getZoom(), 16));
+  }
+  if (opts.popup) openPlacePopup(place);
+}
+function previewForm(place, latlng) {
+  if (!gcjLat || selectedKey !== place.key) return;
+  filling = true;
+  if (activeCRS === 'gcj') {
+    const wgs = gcj02ToWgs84(latlng.lat, latlng.lng);
+    gcjLat.value = latlng.lat.toFixed(6);
+    gcjLng.value = latlng.lng.toFixed(6);
+    wgsLat.value = wgs[0].toFixed(6);
+    wgsLng.value = wgs[1].toFixed(6);
+  } else {
+    const gcj = wgs84ToGcj02(latlng.lat, latlng.lng);
+    wgsLat.value = latlng.lat.toFixed(6);
+    wgsLng.value = latlng.lng.toFixed(6);
+    gcjLat.value = gcj[0].toFixed(6);
+    gcjLng.value = gcj[1].toFixed(6);
+  }
+  filling = false;
+}
+function commitLatLng(place, crs, lat, lng) {
+  let nextGcj, nextWgs;
+  if (crs === 'gcj') {
+    nextGcj = roundCoord([lat, lng]);
+    nextWgs = roundCoord(gcj02ToWgs84(nextGcj[0], nextGcj[1]));
+  } else {
+    nextWgs = roundCoord([lat, lng]);
+    nextGcj = roundCoord(wgs84ToGcj02(nextWgs[0], nextWgs[1]));
+  }
+  if (sameCoord(place.gcj, nextGcj) && sameCoord(place.wgs, nextWgs)) {
+    fillForm(place);
+    return;
+  }
+  place.gcj = nextGcj;
+  place.wgs = nextWgs;
+  syncPlaceGraphics(place);
+  saveDraft();
+  markRoutesStale();
+  selectPlace(place.key);
+  updateDirty();
+  setStatus(`已更新「${place.name}」。改的是 ${crs === 'gcj' ? 'GCJ-02' : 'WGS-84'}，另一组已换算。`);
+}
+function readPair(latEl, lngEl) {
+  const lat = parseFloat(latEl.value);
+  const lng = parseFloat(lngEl.value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return [lat, lng];
+}
+function saveDraft() {
+  try {
+    const coords = {};
+    Object.entries(places).forEach(([k, p]) => { coords[k] = { wgs: p.wgs, gcj: p.gcj }; });
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(coords));
+  } catch (e) {}
+}
+function formatPlaces(src) {
+  const chunks = [];
+  Object.entries(src).forEach(([k, p]) => {
+    const lines = [
+      `    "wgs": [${num(p.wgs[0])}, ${num(p.wgs[1])}]`,
+      `    "gcj": [${num(p.gcj[0])}, ${num(p.gcj[1])}]`,
+      `    "name": ${JSON.stringify(p.name)}`,
+      `    "days": [${p.days.join(', ')}]`,
+      `    "badge": ${JSON.stringify(p.badge)}`,
+      `    "desc": ${JSON.stringify(p.desc)}`
+    ];
+    chunks.push(`  ${JSON.stringify(k)}: {\n${lines.join(',\n')}\n  }`);
+  });
+  return `{\n${chunks.join(',\n')}\n}`;
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy') ? resolve() : reject(new Error('copy'));
+    } catch (e) { reject(e); }
+    ta.remove();
+  });
+}
+async function copyCoords() {
+  const payload = {};
+  Object.entries(places).forEach(([k, p]) => {
+    payload[k] = {
+      name: p.name,
+      wgs: [num(p.wgs[0]), num(p.wgs[1])],
+      gcj: [num(p.gcj[0]), num(p.gcj[1])]
+    };
+  });
+  try {
+    await copyText(JSON.stringify(payload, null, 2));
+    setStatus('坐标已复制。每个点都有 wgs 和 gcj。');
+  } catch (e) {
+    setStatus('复制失败。可以改用「下载网页」。');
+  }
+}
+async function downloadPage() {
+  const btn = document.getElementById('btn-download');
+  btn.disabled = true;
+  setStatus('正在准备下载…');
+  try {
+    const res = await fetch(location.pathname, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const json = formatPlaces(places).replace(/</g, '\\u003c');
+    const closeTag = '<' + '/script>';
+    const re = new RegExp('<script id="places-data" type="application/json">[\\s\\S]*?' + closeTag);
+    if (!re.test(text)) throw new Error('找不到坐标数据');
+    const next = text.replace(re, () => '<script id="places-data" type="application/json">\n' + json + '\n' + closeTag);
+    const blob = new Blob([next], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'chaoshan-2027.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    setStatus('已下载 chaoshan-2027.html。用它覆盖 static/travel/chaoshan-2027.html，再推送到 main。');
+  } catch (e) {
+    setStatus('下载失败（' + e.message + '）。请用站点上的编辑地址，或先点「复制坐标」。');
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function reroute() {
+  const btn = document.getElementById('btn-reroute');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '正在重算…';
+  setStatus('正在按当前坐标重算路线…');
+  try {
+    await renderRoutes();
+    setStatus('路线已按当前坐标重算。');
+  } catch (e) {
+    setStatus('重算时出错了。标记位置已经更新，路线可能仍是直线示意。');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+function clearDraft() {
+  if (!confirm('清除这台浏览器里的位置修正，并恢复网页文件中的坐标？')) return;
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  location.reload();
+}
+function onGcjEdit() {
+  if (filling || !selectedKey) return;
+  const pair = readPair(gcjLat, gcjLng);
+  if (!pair) return;
+  commitLatLng(places[selectedKey], 'gcj', pair[0], pair[1]);
+}
+function onWgsEdit() {
+  if (filling || !selectedKey) return;
+  const pair = readPair(wgsLat, wgsLng);
+  if (!pair) return;
+  commitLatLng(places[selectedKey], 'wgs', pair[0], pair[1]);
+}
+function initEditor() {
+  if (!editMode) return;
+  document.body.classList.add('edit-mode');
+  document.getElementById('edit-dock').hidden = false;
+  placeSelect = document.getElementById('edit-place');
+  gcjLat = document.getElementById('gcj-lat');
+  gcjLng = document.getElementById('gcj-lng');
+  wgsLat = document.getElementById('wgs-lat');
+  wgsLng = document.getElementById('wgs-lng');
+  Object.entries(places).forEach(([k, p]) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = `${p.badge} ${p.name}`;
+    placeSelect.appendChild(opt);
+  });
+  placeSelect.addEventListener('change', () => selectPlace(placeSelect.value, { pan: true, popup: true }));
+  [gcjLat, gcjLng].forEach(el => el.addEventListener('change', onGcjEdit));
+  [wgsLat, wgsLng].forEach(el => el.addEventListener('change', onWgsEdit));
+  [gcjLat, gcjLng, wgsLat, wgsLng].forEach(el => el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') e.target.blur();
+  }));
+  document.getElementById('btn-copy').addEventListener('click', copyCoords);
+  document.getElementById('btn-download').addEventListener('click', downloadPage);
+  document.getElementById('btn-reroute').addEventListener('click', reroute);
+  document.getElementById('btn-clear-draft').addEventListener('click', clearDraft);
+  selectPlace(Object.keys(places)[0]);
+  updateEditHint();
+  updateDirty();
+  if (draftRestored) setStatus('已恢复这台浏览器里尚未写入文件的修改。');
+}
+
+Object.values(dayLayers).forEach(lg => lg.addTo(map));
+renderRoutes();
+
+const controls = document.getElementById('layer-controls');
+[1, 2, 3, 4, 5].forEach(d => {
+  const div = document.createElement('div');
+  div.className = 'layer-toggle';
+  div.innerHTML = `
+    <label><input type="checkbox" checked data-day="${d}"> ${dayNames[d]}</label>
+    <button class="day-focus" type="button" data-focus="${d}">聚焦</button>`;
+  controls.appendChild(div);
+  div.querySelector('input').addEventListener('change', (e) => {
+    if (e.target.checked) map.addLayer(dayLayers[d]);
+    else map.removeLayer(dayLayers[d]);
+  });
+  div.querySelector('.day-focus').addEventListener('click', () => {
+    [1, 2, 3, 4, 5].forEach(other => {
+      const cb = controls.querySelector(`input[data-day="${other}"]`);
+      if (other === d) { cb.checked = true; map.addLayer(dayLayers[other]); }
+      else { cb.checked = false; map.removeLayer(dayLayers[other]); }
+    });
+    const pts = Object.values(places).filter(p => p.days.includes(d)).map(p => getPos(p));
+    if (pts.length) map.fitBounds(pts, { padding: [50, 50], maxZoom: 15 });
+  });
+});
+document.getElementById('btn-show-all').addEventListener('click', () => {
+  [1, 2, 3, 4, 5].forEach(d => {
+    controls.querySelector(`input[data-day="${d}"]`).checked = true;
+    map.addLayer(dayLayers[d]);
+  });
+});
+document.getElementById('btn-hide-all').addEventListener('click', () => {
+  [1, 2, 3, 4, 5].forEach(d => {
+    controls.querySelector(`input[data-day="${d}"]`).checked = false;
+    map.removeLayer(dayLayers[d]);
+  });
+});
+document.getElementById('btn-fit-all').addEventListener('click', () => {
+  map.fitBounds(Object.values(places).map(p => getPos(p)), { padding: [40, 40] });
+});
+setTimeout(() => {
+  map.fitBounds(Object.values(places).map(p => getPos(p)), { padding: [40, 40] });
+}, 300);
+initEditor();
+</script>
+</body>
+</html>
