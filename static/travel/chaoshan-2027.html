@@ -194,7 +194,7 @@
     "name": "金韩肠粉（备选）",
     "days": [2],
     "badge": "🍜",
-    "desc": "金平区金韩路三横\u003cbr>在迎宾馆北侧约2.1公里，和去小公园的方向相反。离金樟约750米，可步行过去"
+    "desc": "金平区金韩路三横\u003cbr>早餐备选，从迎宾馆向北骑行约2.1公里。和去小公园的方向相反"
   },
   "jinzhang": {
     "wgs": [23.366724, 116.689395],
@@ -266,7 +266,7 @@
     "name": "同益蚝烙（老城备选）",
     "days": [2],
     "badge": "🦪",
-    "desc": "中山路红亭花园3栋附近\u003cbr>离佬鲁约500米，可步行过去"
+    "desc": "中山路红亭花园3栋附近\u003cbr>佬鲁的备选。日落后从西堤骑行约2公里，不经过佬鲁"
   },
   "rongxiang": {
     "wgs": [23.357774, 116.681972],
@@ -356,13 +356,21 @@
     "badge": "🏯",
     "desc": "Day 5 上午可与西湖一起逛\u003cbr>离西湖约500米"
   },
-  "jinxin_bus": {
+  "cz_bus": {
     "wgs": [23.667289, 116.630066],
     "gcj": [23.66455, 116.634443],
+    "name": "潮州客运站",
+    "days": [4],
+    "badge": "🚌",
+    "desc": "汕头城际大巴终点\u003cbr>离桔子酒店约950米，带行李步行约12分钟"
+  },
+  "jinxin_bus": {
+    "wgs": [23.666056, 116.626608],
+    "gcj": [23.663313, 116.630979],
     "name": "金信酒店（机场快线上车点）",
     "days": [5],
     "badge": "🚌",
-    "desc": "11:00 发车 → 揭阳潮汕机场（¥22，约60分钟）\u003cbr>离桔子酒店约900米，步行约12分钟。去西湖会经过这里"
+    "desc": "11:00 发车 → 揭阳潮汕机场（¥22，约60分钟）\u003cbr>离桔子酒店约700米，步行约9分钟"
   }
 }
 </script>
@@ -605,7 +613,7 @@ const routeDefs = [
   { day: 1, points: ['yingbin', 'wanjunlong'], type: 'bike', name: '骑电动车去万君隆砂锅粥（约2.7公里）' },
   { day: 1, points: ['yingbin', 'longyan'], type: 'bike', name: '备选：骑电动车去龙眼南路夜宵（约2.5公里，方向更偏东）' },
   { day: 2, points: ['yingbin', 'jinzhang'], type: 'bike', name: '早餐：迎宾馆 → 金樟肠粉（约1.4公里）' },
-  { day: 2, points: ['jinzhang', 'jinhan'], type: 'walk', name: '备选：步行到金韩肠粉（约750米）' },
+  { day: 2, points: ['yingbin', 'jinhan'], type: 'bike', name: '备选：迎宾馆 → 金韩肠粉（约2.1公里，方向偏北）' },
   { day: 2, points: ['jinzhang', 'xiaogongyuan'], type: 'bike', name: '金樟 → 小公园（向西南骑行，约2.2公里）' },
   { day: 2, points: ['xiaogongyuan', 'magong'], type: 'walk', name: '步行顺路买妈宫粽球（约130米）' },
   { day: 2, points: ['magong', 'fuhecheng'], type: 'walk', name: '步行至福合埕牛肉火锅（约650米）' },
@@ -615,10 +623,11 @@ const routeDefs = [
   { day: 2, points: ['qiaoshi', 'ferry'], type: 'ferry', name: '下午轮渡返程，日落主要留给西堤' },
   { day: 2, points: ['ferry', 'xidi'], type: 'bike', name: '沿海滨路向西骑行至西堤公园（约2.1公里）' },
   { day: 2, points: ['xidi', 'laolu'], type: 'bike', name: '日落后去佬鲁蚝烙（约1.6公里，靠近小公园）' },
-  { day: 2, points: ['laolu', 'tongyi'], type: 'walk', name: '备选：佬鲁步行到同益蚝烙（约500米）' },
+  { day: 2, points: ['xidi', 'tongyi'], type: 'bike', name: '备选：西堤 → 同益蚝烙（约2公里）' },
   { day: 3, points: ['yingbin', 'qihang'], type: 'bus', name: '105公交 / 市内客运往返南澳岛启航广场' },
   { day: 4, points: ['yingbin', 'st_bus_main'], type: 'taxi', name: '迎宾馆打车 → 汕头市汽车总站（约2公里，带行李）' },
-  { day: 4, points: ['st_bus_main', 'orange'], type: 'bus', name: '城际大巴：汕头市汽车总站 → 潮州市区/桔子酒店' },
+  { day: 4, points: ['st_bus_main', 'cz_bus'], type: 'bus', name: '城际大巴：汕头市汽车总站 → 潮州客运站' },
+  { day: 4, points: ['cz_bus', 'orange'], type: 'walk', name: '潮州客运站 → 桔子酒店（约950米，带行李步行）' },
   { day: 4, points: ['yingbin', 'orange'], type: 'taxi', name: '备选：汕头迎宾馆直接打车 → 潮州桔子酒店' },
   { day: 4, points: ['orange', 'guantang'], type: 'walk', name: '步行到官塘兄弟牛肉火锅（约180米）' },
   { day: 4, points: ['guantang', 'paifang'], type: 'walk', name: '午饭后步行进入牌坊街（约1.7公里）' },
@@ -626,7 +635,7 @@ const routeDefs = [
   { day: 4, points: ['guangji', 'ximaru'], type: 'walk', name: '步行：广济桥灯光秀后 → 西马路（约1公里）' },
   { day: 5, points: ['orange', 'xihu'], type: 'walk', name: '备选：上午步行到潮州西湖（约2公里）' },
   { day: 5, points: ['xihu', 'fuma'], type: 'walk', name: '西湖步行到许驸马府（约500米）' },
-  { day: 5, points: ['orange', 'jinxin_bus'], type: 'walk', name: '拿行李后步行到金信酒店上车点（约900米，11:00发车）' },
+  { day: 5, points: ['orange', 'jinxin_bus'], type: 'walk', name: '拿行李后步行到金信酒店上车点（约700米，11:00发车）' },
   { day: 5, points: ['jinxin_bus', 'swa'], type: 'bus', name: '机场快线 11:00 发车 → 揭阳潮汕机场（¥22）' },
   { day: 5, points: ['orange', 'swa'], type: 'taxi', name: '备选：直接打车回机场（最晚 11:20 出发）' }
 ];
